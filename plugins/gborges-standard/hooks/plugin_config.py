@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Read the per-machine settings the hooks in this folder consult.
 
-Two settings live outside the repo because they differ per machine. The
-"fable" key says whether the Fable model is available here. The "codex" key
-says whether this machine may hand coding subtasks to the Codex CLI. The
-settings file is ~/.claude/gborges-standard.json and holds one flat object,
-for example {"fable": true, "codex": false}. The setup script writes it.
-Nothing in this module writes it.
+One setting lives outside the repo because it differs per machine. The
+"fable" key says whether the Fable model is available here. The settings
+file is ~/.claude/gborges-standard.json and holds one flat object, for
+example {"fable": true}. The setup script writes it. Nothing in this module
+writes it. load() ignores any other key in the file.
 
-load() always returns both keys. A missing file, a file that will not read,
-text that is not JSON, JSON that is not an object, and a missing or
-non-boolean key all fall back to fable = True and codex = False. Hooks read
-this on every event, so a broken file must never stop a spawn or a turn.
+load() always returns the "fable" key. A missing file, a file that will not
+read, text that is not JSON, JSON that is not an object, and a missing or
+non-boolean key all fall back to fable = True. Hooks read this on every
+event, so a broken file must never stop a spawn or a turn.
 
 The same folder also tracks whether the user's latest message named
 Fable. mention_from_prompt() decides that from the message text,
@@ -27,13 +26,6 @@ for a fork. fork_from_prompt() looks for the word "fork" in the message,
 write_fork() records the answer, and read_fork() reports it back. The
 spawn hook uses it to let a fork through on a Fable session when the user
 asked for one.
-
-A third record says whether any message in the session asked for Codex.
-codex_from_prompt() looks for the word "codex" or a Codex rung name
-(luna, sol, astra). Unlike the other records, it never turns off.
-write_codex() runs only for a message that asks, so "use codex for
-delegation" early in a session keeps Codex allowed for the rest of it.
-route-codex.py reads it with read_codex() when the "codex" key is false.
 """
 
 import json
@@ -44,18 +36,18 @@ CONFIG = ".claude/gborges-standard.json"
 
 STATE = ".claude/gborges-standard/state"
 
-DEFAULTS = {"fable": True, "codex": False}
+DEFAULTS = {"fable": True}
 
-# Any mention of Fable counts, the same way any mention of Astra unlocks
-# Astra. The rule exists to stop the model from picking Fable on its own,
-# not to make the user type the agent's full @-mention. The word match
-# catches "fable", "fable xhigh", "fable-xhigh", and the @-mention forms
-# Claude Code inserts, since each of those contains the word.
+# Any mention of Fable counts. The rule exists to stop the model from
+# picking Fable on its own, not to make the user type the agent's full
+# @-mention. The word match catches "fable", "fable xhigh", "fable-xhigh",
+# and the @-mention forms Claude Code inserts, since each of those contains
+# the word.
 FABLE_WORD = re.compile(r"\bfable\b", re.IGNORECASE)
 
 
 def load():
-    """Return {"fable": bool, "codex": bool}, defaulting on any problem."""
+    """Return {"fable": bool}, defaulting on any problem."""
     settings = dict(DEFAULTS)
     try:
         text = (Path.home() / CONFIG).read_text(encoding="utf-8")
@@ -138,58 +130,3 @@ def write_fork(session_id, asked):
 def read_fork(session_id):
     """Report whether this session's latest message asked for a fork."""
     return _read_record(session_id, "fork-request")
-
-
-ASTRA_WORD = re.compile(r"\bastra\b", re.IGNORECASE)
-
-
-def astra_from_prompt(prompt):
-    """Say whether this message text names the Astra model."""
-    if not isinstance(prompt, str):
-        return False
-    return ASTRA_WORD.search(prompt) is not None
-
-
-# An invocation of the pair-debate skill, typed as /pair-debate or with the
-# plugin prefix. The skill always runs Fable and Astra at xhigh, so invoking
-# it is the user's naming of both.
-PAIR_DEBATE = re.compile(r"(^|\s)/(gborges-standard:)?pair-debate\b")
-
-
-def pair_debate_from_prompt(prompt):
-    """Say whether this message text invokes the pair-debate skill."""
-    if not isinstance(prompt, str):
-        return False
-    return PAIR_DEBATE.search(prompt) is not None
-
-
-def write_astra(session_id, named):
-    """Record for this session whether the latest message named Astra."""
-    _write_record(session_id, named, "astra-mention")
-
-
-def read_astra(session_id):
-    """Report whether this session's latest message named Astra."""
-    return _read_record(session_id, "astra-mention")
-
-
-# The word Codex, or one of the rung names the codex-delegate skill answers
-# to ("ask sol", "send it to luna", "consult astra").
-CODEX_WORD = re.compile(r"\b(codex|luna|sol|astra)\b", re.IGNORECASE)
-
-
-def codex_from_prompt(prompt):
-    """Say whether this message text asks for Codex."""
-    if not isinstance(prompt, str):
-        return False
-    return CODEX_WORD.search(prompt) is not None
-
-
-def write_codex(session_id):
-    """Record that a message in this session asked for Codex."""
-    _write_record(session_id, True, "codex-request")
-
-
-def read_codex(session_id):
-    """Report whether any message in this session asked for Codex."""
-    return _read_record(session_id, "codex-request")

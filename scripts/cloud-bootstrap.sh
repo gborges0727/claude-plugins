@@ -11,7 +11,7 @@
 # missing or the two numbers differ. After the merge, paste the new rev into
 # each environment's Setup script field when the change cannot wait out the
 # snapshot expiry.
-# rev: 46
+# rev: 47
 
 set -u
 
@@ -29,7 +29,7 @@ claude plugin install gborges-standard@gborges --scope user || true
 # presetting the config here saves one wasted dispatch. Leave the line
 # commented out unless it earns its keep, because the routing rule already
 # re-sends the brief to opus-xhigh when fable-xhigh fails with a model error.
-# bash "$(ls -d ~/.claude/plugins/cache/gborges/gborges-standard/*/ | tail -1)scripts/setup.sh" --fable off --codex off
+# bash "$(ls -d ~/.claude/plugins/cache/gborges/gborges-standard/*/ | tail -1)scripts/setup.sh" --fable off
 
 # Claude Code reads the 'attribution' key from the VM's user settings when
 # it builds the prompt. Unset, the prompt tells the model to add a

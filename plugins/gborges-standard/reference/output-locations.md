@@ -16,7 +16,7 @@ any other file. The `/setup-repo` command writes it. Two keys matter here:
 
 A missing file, a missing key, or a value that is not a string means the
 default. The file with the same name under `~/.claude/` holds machine
-settings (`fable`, `codex`) and never these keys.
+settings (`fable`) and never these keys.
 
 ## Defaults
 

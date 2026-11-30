@@ -14,12 +14,6 @@ style asks the main agent to copy the rules into spawn prompts by hand,
 and that instruction fails the way any instruction fails. This hook does
 the same copy mechanically.
 
-Codex spawns subagents through its own tool, which no Agent matcher
-catches, and it fires a SubagentStart event instead. Passing
---subagent-start handles that event: same block, delivered as
-additionalContext rather than as a rewritten prompt, since SubagentStart
-cannot edit the prompt.
-
 The injected block is read from the installed plain-english.md at run time,
 so the rules keep one source and the hook needs no edit when they change.
 Explore and Plan spawns are skipped. They publish nothing, and only the
@@ -64,10 +58,10 @@ would break forks on every host whose transcript format differs.
 
 The same hook also decides who may run the Fable agent. Fable is the
 expensive model, so gborges-standard:fable-xhigh runs only when the user's
-latest message used the word Fable. Any mention counts, the same way any
-mention of Astra unlocks Astra in route-codex.py. The rule stops the main
-agent from picking Fable on its own, not the user from asking casually. remind-writing-rules.py
-records that answer per session, and this hook reads the record. A Fable
+latest message used the word Fable. Any mention counts. The rule stops the
+main agent from picking Fable on its own, not the user from asking
+casually. remind-writing-rules.py records that answer per session, and this
+hook reads the record. A Fable
 spawn with no such record comes back denied, and the reason tells the main
 agent to send the same brief to gborges-standard:opus-xhigh instead.
 
@@ -99,7 +93,7 @@ except ImportError:
     class plugin_config:  # noqa: N801
         @staticmethod
         def load():
-            return {"fable": True, "codex": False}
+            return {"fable": True}
 
         @staticmethod
         def read_mention(session_id):
@@ -253,34 +247,10 @@ def rules_block():
     )
 
 
-def subagent_start(event):
-    """Return the block to Codex as context on the spawned agent's first turn."""
-    if event.get("agent_type") in SKIP_TYPES:
-        return
-
-    block = rules_block()
-    if block is None:
-        return
-
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "SubagentStart",
-                "additionalContext": block,
-            }
-        },
-        sys.stdout,
-    )
-
-
 def main():
     try:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return
-
-    if "--subagent-start" in sys.argv:
-        subagent_start(event)
         return
 
     if event.get("tool_name") not in SPAWN_TOOLS:

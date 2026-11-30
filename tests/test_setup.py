@@ -1,49 +1,19 @@
 """Runs scripts/setup.sh against a temporary home and checks what it writes.
 
-The script writes ~/.claude/gborges-standard.json for the hooks, the
-'attribution' key in ~/.claude/settings.json, and, with --codex-config on,
-four agent files under ~/.codex/agents plus the managed entries in
-~/.codex/config.toml. These tests cover all three writers, the preservation
-of entries the script does not own, and a second run landing on the same
-result.
+The script writes ~/.claude/gborges-standard.json for the hooks and the
+'attribution' key in ~/.claude/settings.json. These tests cover both
+writers, the preservation of entries the script does not own, and a second
+run landing on the same result.
 """
 
 import json
 import os
 import subprocess
-import tomllib
 import unittest
 from pathlib import Path
 import tempfile
 
 SCRIPT = Path(__file__).resolve().parent.parent / "plugins" / "gborges-standard" / "scripts" / "setup.sh"
-
-AGENTS = {
-    "luna-xhigh": ("gpt-6-luna", "xhigh"),
-    "sol-xhigh": ("gpt-6-sol", "xhigh"),
-    "astra-medium": ("gpt-6-astra", "medium"),
-    "astra-xhigh": ("gpt-6-astra", "xhigh"),
-}
-
-EXISTING_CONFIG = """model = "gpt-5.5"
-model_reasoning_effort = "low"
-
-[projects."/tmp/repo"]
-trust_level = "trusted"
-
-[agents]
-default_subagent_model = "gpt-5.4"
-
-[agents.old]
-description = "an agent table the script must keep"
-
-[mcp_servers.bear]
-command = "/Applications/Bear.app/Contents/MacOS/bearcli"
-args = ["mcp-server"]
-
-[tui]
-status_line = ["model"]
-"""
 
 
 def run_setup(home, *flags):
@@ -62,14 +32,14 @@ class SetupWrites(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def config(self):
-        return tomllib.loads((self.home / ".codex" / "config.toml").read_text())
-
     def settings(self):
         return json.loads((self.home / ".claude" / "settings.json").read_text())
 
+    def hook_config(self):
+        return json.loads((self.home / ".claude" / "gborges-standard.json").read_text())
+
     def test_attribution_off_by_default_writes_the_empty_key(self):
-        result = run_setup(self.home, "--fable", "on", "--codex", "off", "--codex-config", "off")
+        result = run_setup(self.home, "--fable", "on")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("using attribution=off", result.stderr)
         self.assertEqual(
@@ -84,8 +54,7 @@ class SetupWrites(unittest.TestCase):
             '{"model": "opus", "permissions": {"allow": ["Bash(ls *)"]}, '
             '"attribution": {"commit": "Made by a robot"}}\n'
         )
-        flags = ("--fable", "on", "--codex", "off", "--codex-config", "off")
-        result = run_setup(self.home, *flags, "--attribution", "off")
+        result = run_setup(self.home, "--fable", "on", "--attribution", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
         settings = self.settings()
         self.assertEqual(settings["model"], "opus")
@@ -93,9 +62,8 @@ class SetupWrites(unittest.TestCase):
         self.assertEqual(settings["attribution"], {"commit": "", "pr": "", "sessionUrl": False})
 
     def test_attribution_on_deletes_the_key(self):
-        flags = ("--fable", "on", "--codex", "off", "--codex-config", "off")
-        run_setup(self.home, *flags, "--attribution", "off")
-        result = run_setup(self.home, *flags, "--attribution", "on")
+        run_setup(self.home, "--fable", "on", "--attribution", "off")
+        result = run_setup(self.home, "--fable", "on", "--attribution", "on")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("attribution", self.settings())
 
@@ -103,71 +71,39 @@ class SetupWrites(unittest.TestCase):
         claude_dir = self.home / ".claude"
         claude_dir.mkdir()
         (claude_dir / "settings.json").write_text("not json\n")
-        result = run_setup(self.home, "--fable", "on", "--codex", "off", "--codex-config", "off")
+        result = run_setup(self.home, "--fable", "on")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list(self.settings()), ["attribution"])
 
-    def test_writes_hook_config_and_codex_files(self):
-        result = run_setup(self.home, "--fable", "off", "--codex", "on", "--codex-config", "on")
+    def test_writes_only_the_fable_key(self):
+        result = run_setup(self.home, "--fable", "off", "--attribution", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
-        hook_config = json.loads((self.home / ".claude" / "gborges-standard.json").read_text())
-        self.assertEqual(hook_config, {"fable": False, "codex": True})
-        for name, (model, effort) in AGENTS.items():
-            agent = tomllib.loads((self.home / ".codex" / "agents" / f"{name}.toml").read_text())
-            self.assertEqual(agent["name"], name)
-            self.assertEqual(agent["model"], model)
-            self.assertEqual(agent["model_reasoning_effort"], effort)
-            self.assertTrue(agent["description"])
-            self.assertTrue(agent["developer_instructions"])
-        parsed = self.config()
-        self.assertEqual(parsed["model"], "gpt-6-sol")
-        self.assertEqual(parsed["model_reasoning_effort"], "medium")
-        self.assertEqual(parsed["agents"]["default_subagent_model"], "gpt-6-sol")
-        self.assertEqual(parsed["agents"]["default_subagent_reasoning_effort"], "xhigh")
-        self.assertEqual(parsed["tui"]["status_line"][0], "current-dir")
-        self.assertEqual(len(parsed["tui"]["status_line"]), 7)
-        self.assertTrue(parsed["tui"]["status_line_use_colors"])
+        self.assertEqual(self.hook_config(), {"fable": False})
+        self.assertEqual(
+            sorted(p.name for p in (self.home / ".claude").iterdir()),
+            ["gborges-standard.json", "settings.json"],
+        )
 
-    def test_the_retired_agent_files_are_removed(self):
-        agents_dir = self.home / ".codex" / "agents"
-        agents_dir.mkdir(parents=True)
-        (agents_dir / "luna-medium.toml").write_text('name = "luna-medium"\n')
-        (agents_dir / "terra-xhigh.toml").write_text('name = "terra-xhigh"\n')
-        result = run_setup(self.home, "--fable", "on", "--codex", "off", "--codex-config", "on")
+    def test_fable_defaults_to_on_without_a_terminal(self):
+        result = run_setup(self.home, "--attribution", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((agents_dir / "luna-medium.toml").exists())
-        self.assertFalse((agents_dir / "terra-xhigh.toml").exists())
+        self.assertIn("using fable=on", result.stderr)
+        self.assertEqual(self.hook_config(), {"fable": True})
 
-    def test_codex_config_off_writes_nothing_under_codex(self):
-        result = run_setup(self.home, "--fable", "on", "--codex", "off", "--codex-config", "off")
+    def test_keeps_other_keys_in_the_hook_config(self):
+        claude_dir = self.home / ".claude"
+        claude_dir.mkdir()
+        (claude_dir / "gborges-standard.json").write_text('{"fable": true, "note": "kept"}\n')
+        result = run_setup(self.home, "--fable", "off", "--attribution", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.home / ".codex").exists())
+        self.assertEqual(self.hook_config(), {"fable": False, "note": "kept"})
 
-    def test_replaces_managed_entries_and_keeps_the_rest(self):
-        codex_dir = self.home / ".codex"
-        codex_dir.mkdir()
-        (codex_dir / "config.toml").write_text(EXISTING_CONFIG)
-        result = run_setup(self.home, "--fable", "on", "--codex", "off", "--codex-config", "on")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        parsed = self.config()
-        self.assertEqual(parsed["model"], "gpt-6-sol")
-        self.assertEqual(parsed["agents"]["default_subagent_model"], "gpt-6-sol")
-        self.assertEqual(parsed["agents"]["old"]["description"], "an agent table the script must keep")
-        self.assertEqual(parsed["projects"]["/tmp/repo"]["trust_level"], "trusted")
-        self.assertEqual(parsed["mcp_servers"]["bear"]["args"], ["mcp-server"])
-        self.assertEqual(len(parsed["tui"]["status_line"]), 7)
-        text = (codex_dir / "config.toml").read_text()
-        self.assertEqual(text.count("[agents]\n"), 1)
-        self.assertEqual(text.count("[tui]\n"), 1)
-        self.assertEqual(text.count("\nmodel = "), 1)
-
-    def test_second_run_lands_on_the_same_file(self):
-        flags = ("--fable", "on", "--codex", "off", "--codex-config", "on")
+    def test_second_run_lands_on_the_same_files(self):
+        flags = ("--fable", "off", "--attribution", "off")
         run_setup(self.home, *flags)
-        first = (self.home / ".codex" / "config.toml").read_text()
+        first = (self.hook_config(), self.settings())
         run_setup(self.home, *flags)
-        second = (self.home / ".codex" / "config.toml").read_text()
-        self.assertEqual(first, second)
+        self.assertEqual((self.hook_config(), self.settings()), first)
 
 
 if __name__ == "__main__":

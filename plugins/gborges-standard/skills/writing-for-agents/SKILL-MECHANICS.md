@@ -21,9 +21,7 @@ A **user-invoked** skill hides its description from the agent. Only a
 person typing its name can run it, and no other skill can. It costs no
 context, and it costs the human remembering it exists. To make one, set
 `disable-model-invocation: true`. The description then reads as one line
-for the human, with no trigger list. For Codex, which ignores that field,
-add `agents/openai.yaml` next to `SKILL.md` with
-`allow_implicit_invocation: false`.
+for the human, with no trigger list.
 
 Pick model invocation only when the agent must reach the skill on its own,
 or another skill must call it. A skill that only ever runs by hand is
