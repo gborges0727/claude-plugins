@@ -178,8 +178,7 @@ the model, not about the per-token price. The user names Fable in their
 message, in any form (fable, fable xhigh, an @-mention), and a hook refuses
 every dispatch that did not follow such a message. The rule stops the
 orchestrator from choosing Fable. It does not make the user type the full
-agent name, so the same word match that unlocks Astra on Codex unlocks
-Fable here.
+agent name.
 
 ## What the dispatch history says
 
@@ -203,32 +202,20 @@ Sonnet 5.5 cost.
 
 ## The setup file
 
-`~/.claude/gborges-standard.json` holds two per-machine switches:
+`~/.claude/gborges-standard.json` holds one per-machine switch:
 
 ```json
-{"fable": true, "codex": false}
+{"fable": true}
 ```
 
 `fable` false makes the dispatch hook rewrite `fable-xhigh` to
 `opus-xhigh`, so an account without Fable never pays for a failed call.
-`codex` true tells the orchestrator to send a task whose brief stands alone
-and has a command that checks it to the `codex-delegate` skill ahead of the
-Claude agent. `codex` false sends every task to a Claude agent,
-`opus-medium` unless the task needs another rung, until a message in the
-session asks for Codex. A missing file means Fable on and Codex off.
+A missing file means Fable on.
 
-`/gborges-standard:setup` writes the file from two questions.
-`plugins/gborges-standard/scripts/setup.sh --fable off --codex off` writes
-it with no model turn, which is the form a cloud environment's setup script
-can call.
-
-A third flag, `--codex-config on`, writes the Codex CLI's copy of this
-routing: four agents under `~/.codex/agents` (`luna-xhigh` for fully
-specified edits, `sol-xhigh` as the default worker, `astra-medium` as the
-escalation step, `astra-xhigh` only when the user names it), the `[agents]`
-defaults in `~/.codex/config.toml` that send an unnamed spawn to Sol at
-xhigh, the orchestrator model, and the status line. The README's Codex
-section lists the mapping.
+`/gborges-standard:setup` asks whether the account can run Fable and
+writes the answer to the file.
+`plugins/gborges-standard/scripts/setup.sh --fable off` writes it with no
+model turn, which is the form a cloud environment's setup script can call.
 
 ## The hooks
 
@@ -254,22 +241,6 @@ deliverable once instead of drafting it in thinking and again as the reply.
 `hooks/remind-writing-rules.py` runs on every user message. It records
 whether the message named Fable, and whether it used the
 word fork, in two per-session state files under
-`~/.claude/gborges-standard/state/`. A third file marks the session once
-any message asks for Codex, by name or by a rung name (luna, sol, astra),
-and that mark lasts for the rest of the session.
+`~/.claude/gborges-standard/state/`.
 
-`hooks/route-codex.py` runs before every Codex delegation. That is a
-Bash call whose command runs `codex exec`, the way the `codex-delegate`
-skill starts a lane, or an `mcp__codex__codex` call. When the setup file
-has Codex off and no message in the session asked for Codex, it refuses
-the call with a reason that sends the brief to `opus-medium`. It lets a run on
-`gpt-6-astra` go at medium, the escalation rung, on the orchestrator's
-own judgment. Above medium it refuses the run unless the latest user
-message named Astra, with a reason that points the orchestrator at Astra
-at medium. When a run sets no effort it fills in `xhigh`, or `medium` on
-an unsummoned Astra run. On a command the fill-in inserts `-c
-model_reasoning_effort=...` right after `codex exec`. Every other Bash
-command passes untouched. The four Codex rungs, their prices, and the
-scores behind them are in `docs/model-routing.md`.
-
-`tests/test_hooks.py` covers all three hooks and runs in CI.
+`tests/test_hooks.py` covers both hooks and runs in CI.

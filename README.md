@@ -1,6 +1,6 @@
 # claude-plugins
 
-Gabe Borges' personal plugin marketplace. One bundle plugin, `gborges-standard`, carrying the working conventions, skills, and third-party plugins used across every repo. Claude Code installs it from `.claude-plugin/marketplace.json` and the Codex CLI installs the same folder from `.agents/plugins/marketplace.json`. See [Codex](#codex).
+Gabe Borges' personal plugin marketplace. One bundle plugin, `gborges-standard`, carrying the working conventions, skills, and third-party plugins used across every repo. Claude Code installs it from `.claude-plugin/marketplace.json`.
 
 It exists because a cloud session never sees the `~/.claude/` on a local machine. That config does not travel, so anything living only there is missing the moment work happens outside a local terminal. This marketplace is the copy that does travel, and edits here propagate to every repo without touching any of them.
 
@@ -40,7 +40,7 @@ Paste this loader rather than the body of `scripts/cloud-bootstrap.sh`, so the l
 
 ```bash
 #!/bin/bash
-# rev: 46
+# rev: 47
 curl -fsSL https://raw.githubusercontent.com/gborges0727/claude-plugins/main/scripts/cloud-bootstrap.sh | bash || true
 exit 0
 ```
@@ -63,21 +63,18 @@ Every PR bumps the `rev`, in the snippet above and in `scripts/cloud-bootstrap.s
 | `strip-attribution.py` | `PreToolUse` hook | Removes AI-attribution footers from GitHub writes. Enforces the style's ban mechanically |
 | `flag-server-attribution.py` | `PostToolUse` hook | Tells the session to delete the footer the GitHub server adds to a new PR body, which the `PreToolUse` hook cannot reach |
 | `route-spawns.py` | `PreToolUse` hook | Decides which agent every spawn runs on, then appends the style's rules to its prompt, since the output style never reaches a subagent. Rewrites an unpinned type (`general-purpose`, `claude`, `default-agent`, or none) to `opus-medium`. Refuses a `fork` on a Fable session, since a fork copies the whole transcript onto the session's model, unless the user's latest message asked for one. Refuses a `fable-xhigh` dispatch the user did not summon, and rewrites it to `opus-xhigh` when `~/.claude/gborges-standard.json` says the account cannot run Fable. Appends Anthropic's long-output note to a `fable-xhigh` prompt, so Fable writes a long deliverable once instead of drafting it in thinking and again as the reply |
-| `remind-writing-rules.py` | `UserPromptSubmit` hook | Returns the style's Reminder paragraph as context with every user message, so the rules sit next to the reply being written. Records whether the message named Fable, used the word fork, or named Astra. An invocation of `pair-debate` records both Fable and Astra |
+| `remind-writing-rules.py` | `UserPromptSubmit` hook | Returns the style's Reminder paragraph as context with every user message, so the rules sit next to the reply being written. Records whether the message named Fable or used the word fork |
 | `writing-voice` | Skill | Two-pass ritual for every artifact (a file, a PR body, a commit message, a comment), whatever its length. The style alone shapes chat replies |
 | `read-aloud-prep` | Skill | Rewriting documents so a TTS voice reads them cleanly |
 | `bear-notes` | Skill | Writing into Bear without minting junk tags and wikilinks |
-| `route-codex.py` | `PreToolUse` hook | Guards every Codex delegation, both a `codex exec` command in a Bash call and an `mcp__codex__codex` call. Refuses every call when the setup file has Codex off, until a message in the session asks for Codex. Lets GPT-6 Astra run at medium on its own, refuses it above medium unless the user's latest message named Astra, and fills in the effort when the call set none |
-| `codex-delegate` | Skill | Handing a subtask to the Codex CLI on one of four rungs (Luna, Sol, Astra at medium, or the user-summoned Astra at xhigh), so ChatGPT-plan quota pays for it instead of Claude tokens. Each lane is a `codex exec` command run in the background, so a fan-out starts every lane at once. Needs the `codex` binary on PATH and signed in |
-| `model-routing-review` | Skill | Explicit invocation only. Re-derives the delegation ladder from today's catalog, prices, and scores, rewrites [docs/model-routing.md](docs/model-routing.md), and lists every file the ladder change touches |
-| `pair-debate` | Skill | Explicit invocation only. Puts Fable 5.2 and GPT-6 Astra, both at xhigh, in a room to work one hard problem as peers. `scripts/debate.py` runs the conversation in the background: blind drafts, an argued definition of done the user approves, then alternating turns in one shared worktree until both agree. The session reports events and reruns the agreed check at the end |
+| `model-routing-review` | Skill | Explicit invocation only. Re-derives the delegation ladder from today's Claude model list, prices, and scores, rewrites [docs/model-routing.md](docs/model-routing.md), and lists every file the ladder change touches |
 | `grill` | Skill | Explicit invocation only. Interviews the user in rounds, every askable question at once with a recommended answer, until no decision is open. Runs `domain-modeling` alongside when the repo has a `CONTEXT.md` |
 | `build` | Skill | Explicit invocation only. Builds what the conversation (or a named spec or issue) asked for, one failing test then the smallest passing code, then a review by `opus-medium` against the ask and the repo's own review instructions. A spec file or an issue goes to one `opus-medium` subagent for the test loop, and a build discussed in the conversation stays in the session. Every build runs in its own git worktree on a `build/<slug>` branch. The skill commits there, removes the worktree, and merges only when told. A spec with tickets fans out one worktree per ticket |
 | `spec` | Skill | Explicit invocation only. Writes the conversation up as a spec under `docs/specs/`, and splits it into end-to-end tickets only when the work will not fit one session |
 | `routine` | Skill | Explicit invocation only. Grills the user into a spec for one recurring routine (trigger, check-in, brief), under `docs/routines/` |
 | `wayfinder` | Skill | Explicit invocation only. For work too big for one session: a map file of open questions under `docs/specs/<slug>/`, answered one session at a time |
 | `handoff` | Skill | Explicit invocation only. Writes the conversation up for a fresh session under `docs/handoff/`, or into Bear, and starts the session when asked |
-| `research` | Skill | Sends a background agent (`opus-medium`, or Codex Sol when Codex is on) to answer a question from primary sources into a cited file under `docs/research/` |
+| `research` | Skill | Sends a background `opus-medium` agent to answer a question from primary sources into a cited file under `docs/research/` |
 | `wait-what` | Skill | Explicit invocation only. Says the last message again in plain English, context first |
 | `teach` | Skill | Explicit invocation only. Teaches a topic over many sessions from files in the current directory. Lessons publish as Claude artifacts |
 | `writing-for-agents` | Skill | How to structure a skill, a `CLAUDE.md`, or any document an agent reads: what stays in the main file, what goes behind a pointer, and how each step says when it is done |
@@ -87,7 +84,7 @@ Every PR bumps the `rev`, in the snippet above and in `scripts/cloud-bootstrap.s
 | `reference/output-locations.md` | Reference | The one rule for where the document-writing skills put their files, read from the repo's `.claude/gborges-standard.json` with `docs/` as the default |
 | `add-to-git` | Command | Explicit invocation only, never model-triggered |
 | `setup-repo` | Command | Writes `.claude/gborges-standard.json` at a repo's root, the per-repo `docs` folder and `tracker` choice the document-writing skills read. Wraps `scripts/setup-repo.sh` |
-| `setup` | Command | Writes `~/.claude/gborges-standard.json`, the per-machine switches for Fable access and Codex delegation, the `attribution` key in `~/.claude/settings.json` that stops Claude Code asking for AI attribution, and the Codex CLI's own model, subagent, and status line config under `~/.codex`. Wraps `scripts/setup.sh`, which does the same with no model turn |
+| `setup` | Command | Writes `~/.claude/gborges-standard.json`, the per-machine switch for Fable access, and the `attribution` key in `~/.claude/settings.json` that stops Claude Code asking for AI attribution. Wraps `scripts/setup.sh`, which does the same with no model turn |
 | `haiku-medium` | Agent | Haiku 5.5 at medium effort. Edits and runs with a command check in the brief, parallel copies of one such task, and fetching a named doc page, none needing more than 100K tokens in view |
 | `opus-medium` | Agent | Opus 5.5 at medium effort. The default, and the floor for anything that reads code to reach a conclusion |
 | `opus-xhigh` | Agent | Opus 5.5 at xhigh effort. One escalation step for a task that failed below it, and the stand-in for Fable on an account without it |
@@ -101,93 +98,21 @@ Dependencies resolve to the same identifiers a user-scope install uses, so a mac
 
 Thirteen of the skills (`grill`, `build`, `spec`, `routine`, `wayfinder`, `handoff`, `research`, `wait-what`, `teach`, `writing-for-agents`, `domain-modeling`, `investigate`, and `resolving-merge-conflicts`) started as skills in [mattpocock/skills](https://github.com/mattpocock/skills), MIT licensed, copyright Matt Pocock. They were rewritten here in plain English, merged where two did one job, and cut loose from any issue tracker. The commit they were taken from is recorded in `.claude/skills/upstream-check/UPSTREAM.md`, and the `upstream-check` skill in this repo lists what has changed there since.
 
-## Codex
+## Codex support removed
 
-The same plugin folder installs into the Codex CLI. Codex reads its own
-marketplace file at `.agents/plugins/marketplace.json`, next to the Claude
-one at `.claude-plugin/marketplace.json`, and both point at
-`plugins/gborges-standard`. Every skill has one copy and both hosts read it.
+Version 1.41.0 of `gborges-standard` removed Codex support, and 1.40.0 is
+the last version that has it. The plugin no longer hands work to the OpenAI
+Codex CLI, and the Codex CLI no longer installs the plugin. The
+`codex-delegate` and `pair-debate` skills went with it.
 
-```bash
-codex plugin marketplace add gborges0727/claude-plugins
-codex plugin add gborges-standard@gborges
-```
-
-Then open a Codex session, run `/hooks`, and trust the five hooks the plugin
-ships. Codex hashes each hook and refuses to run one nobody approved, so the
-skills work on install and the hooks stay dead until that step. Editing a
-hook changes its hash and asks again. Codex installs a snapshot of the
-plugin, so a local edit also needs the `version` in
-`.codex-plugin/plugin.json` raised and `codex plugin add` run again.
-
-[docs/codex-parity.md](docs/codex-parity.md) walks through the whole
-Codex install on a machine, from this plugin to the MCP servers, the linked
-skills, and the model setup, and lists what stays different.
-
-Point the marketplace at a local checkout instead of GitHub to test a change
-before it merges:
-
-```bash
-codex plugin marketplace add ~/git/claude-plugins
-```
-
-### The Codex side of the model setup
-
-Codex has no plugin field for agents and does not ship `config.toml`, so
-`scripts/setup.sh --codex-config on` writes that half by hand. It puts four
-agent files in `~/.codex/agents`. Each pairs with one of the plugin's Claude
-agents:
-
-| Codex agent | Model and effort | Mirrors |
-|---|---|---|
-| `luna-xhigh` | `gpt-6-luna`, xhigh | `haiku-medium`, fully specified edits and runs |
-| `sol-xhigh` | `gpt-6-sol`, xhigh | `opus-medium`, the default worker |
-| `astra-medium` | `gpt-6-astra`, medium | `opus-xhigh`, the one escalation step |
-| `astra-xhigh` | `gpt-6-astra`, xhigh | `fable-xhigh`, only when the user names it |
-
-In `~/.codex/config.toml` it sets the orchestrator to `gpt-6-sol` at
-medium effort, sets `agents.default_subagent_model` to `gpt-6-sol` at
-xhigh so an unnamed spawn lands there, and sets `tui.status_line` to the
-same seven fields the Claude Code status line shows (directory, branch,
-dirty marker, model with effort, context used, 5-hour limit, weekly limit).
-Codex takes a fixed list of field names for its footer and cannot run a
-script, so the per-model colors of `statusline.sh` do not carry over. The
-script replaces only those entries and keeps every other line in the file.
-
-Codex assigns a spawn's model before its `SubagentStart` hook runs, so the
-routing hook cannot rewrite a spawn the way `route-spawns.py` does in Claude
-Code. The `[agents]` default covers the unnamed case, and the agent
-descriptions carry the routing rule for the rest.
-
-### What Codex loads
-
-Codex accepts `.claude-plugin/plugin.json` as a manifest and prefers
-`.codex-plugin/plugin.json` when both exist. The Codex manifest names
-`hooks/codex-hooks.json` and the Claude manifest names
-`hooks/claude-hooks.json`, so neither host reads the other's hook set. That
-is why no `hooks/hooks.json` exists: both hosts discover that name on their
-own, and a file at it would fire twice.
-
-| Component | Codex | Notes |
-|---|---|---|
-| The skills | Yes | `SKILL.md` loads unchanged on both hosts |
-| `plain-english.md` | Yes, through a hook | Codex has no output styles. `codex-session-style.py` returns the style body as `SessionStart` context |
-| `strip-attribution.py` | Yes | Codex passes the same `tool_name` and `tool_input` fields and accepts the same `updatedInput` reply |
-| `flag-server-attribution.py` | Yes | Same `PostToolUse` contract |
-| `remind-writing-rules.py` | Yes | Same `UserPromptSubmit` contract |
-| `route-codex.py` | No | Guards a Claude Code MCP tool. Codex reaches its own models directly |
-| `route-spawns.py` | Yes, on a different event | Codex spawns subagents through a tool no `Agent` matcher catches, and fires `SubagentStart`. `--subagent-start` answers that event with the same rules block as context |
-| `add-to-git` | No | A Claude command. Codex loads skills, not commands |
-| The four agents | No | Claude Code agents. `codex-session-style.py` drops the style's Subagents section so Codex never gets sent to a name it cannot resolve |
-| The two dependencies | No | `frontend-design` and `context7` live in a Claude marketplace that Codex cannot install from |
-
-The style arrives as about 10,500 characters of session context, which is the
-one real cost of the Codex path. `WRITING_VOICE_STYLE=0` turns it off, and
-`WRITING_VOICE_REMIND=0` turns off the per-turn reminder as it always did.
-
-Installing the bundle into Codex retires the hand-copied writing rules in
-`~/.codex/AGENTS.md`. Delete that section once the hooks are trusted, or the
-rules arrive twice.
+A machine that ran `scripts/setup.sh` before 1.41.0 keeps what that script
+wrote under `~/.codex/` until someone deletes it by hand. The script wrote
+four agent files to `~/.codex/agents/`: `luna-xhigh.toml`, `sol-xhigh.toml`,
+`astra-medium.toml`, and `astra-xhigh.toml`. In `~/.codex/config.toml` it
+wrote the top-level `model` and `model_reasoning_effort` lines, the
+`[agents]` table, and the `[tui]` table, each under a comment that starts
+`# Written by gborges-standard setup.sh`. The plugin ignores a leftover
+`"codex"` key in `~/.claude/gborges-standard.json`.
 
 ## The Claude apps
 
@@ -253,14 +178,9 @@ code to reach a conclusion. `haiku-medium` takes work a command can check.
 form, and `route-spawns.py` refuses every other dispatch of it. [docs/subagent-routing.md](docs/subagent-routing.md) holds
 the cost reasoning.
 
-`/gborges-standard:setup` writes `~/.claude/gborges-standard.json`, two
-switches per machine. `fable` false makes the hook rewrite `fable-xhigh` to
-`opus-xhigh`. `codex` true tells the session to send a task whose brief
-stands alone and has a command that checks it to the `codex-delegate` skill
-first. `codex` false, the default, sends every task to a Claude subagent
-(`opus-medium` unless the task needs another rung). Codex then runs only
-after a message in the session asks for it, and `route-codex.py` refuses
-any Codex call before that.
+`/gborges-standard:setup` writes `~/.claude/gborges-standard.json`, one
+switch per machine. `fable` false makes the hook rewrite `fable-xhigh` to
+`opus-xhigh`.
 
 Claude Code re-reads the agent list on each Agent call, so a running session
 picks the agents up without a restart. The routing rule lives in the output

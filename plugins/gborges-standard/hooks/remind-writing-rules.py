@@ -27,21 +27,11 @@ record and denies a Fable spawn the user never asked for. A second record
 of the same shape says whether the message used the word "fork", which
 lets a fork through on a Fable session when the user asked for one.
 
-It also marks the session when a message asks for Codex, by name or by a
-rung name. That mark never clears, so it records whether the user asked for
-Codex at any point in the session. route-codex.py reads it on a machine
-whose "codex" key is false and refuses a Codex call the user never asked
-for.
-
 On any problem (the style file is missing, the Reminder section is gone,
 the settings file will not read) the hook still exits 0 and the turn
 proceeds. The switch below silences the reminder line only. The records
 are written either way, because the rules they feed do not depend on the
-writing style. A further record of the same shape says whether the message
-named Astra, which route-codex.py reads before it lets a Codex call run on
-that model above medium. A message that invokes the pair-debate skill
-counts as naming both Fable and Astra, because that skill always runs the
-two of them at xhigh.
+writing style.
 
 Config:
   WRITING_VOICE_REMIND  1|0  switch for the reminder line (default 1)
@@ -57,11 +47,11 @@ try:
     import plugin_config
 except ImportError:
     # Fail open when the sibling module is missing. The reminder line still
-    # goes out, and the two switches take their defaults.
+    # goes out, and the Fable switch takes its default.
     class plugin_config:  # noqa: N801
         @staticmethod
         def load():
-            return {"fable": True, "codex": False}
+            return {"fable": True}
 
         @staticmethod
         def mention_from_prompt(prompt):
@@ -77,26 +67,6 @@ except ImportError:
 
         @staticmethod
         def write_fork(session_id, asked):
-            return None
-
-        @staticmethod
-        def astra_from_prompt(prompt):
-            return False
-
-        @staticmethod
-        def pair_debate_from_prompt(prompt):
-            return False
-
-        @staticmethod
-        def write_astra(session_id, named):
-            return None
-
-        @staticmethod
-        def codex_from_prompt(prompt):
-            return False
-
-        @staticmethod
-        def write_codex(session_id):
             return None
 
 STYLE = Path(__file__).resolve().parent.parent / "output-styles" / "plain-english.md"
@@ -125,21 +95,14 @@ def main():
     if not isinstance(event, dict):
         event = {}
 
-    debate = plugin_config.pair_debate_from_prompt(event.get("prompt"))
     plugin_config.write_mention(
         event.get("session_id"),
-        debate or plugin_config.mention_from_prompt(event.get("prompt")),
+        plugin_config.mention_from_prompt(event.get("prompt")),
     )
     plugin_config.write_fork(
         event.get("session_id"),
         plugin_config.fork_from_prompt(event.get("prompt")),
     )
-    plugin_config.write_astra(
-        event.get("session_id"),
-        debate or plugin_config.astra_from_prompt(event.get("prompt")),
-    )
-    if debate or plugin_config.codex_from_prompt(event.get("prompt")):
-        plugin_config.write_codex(event.get("session_id"))
 
     lines = []
     if os.environ.get("WRITING_VOICE_REMIND", "1") == "1":

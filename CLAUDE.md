@@ -3,10 +3,8 @@
 ## Bump the plugin version on every change
 
 Every PR that touches anything under `plugins/gborges-standard/` raises the
-`version` field in both plugin manifests and keeps them equal:
-
-- `plugins/gborges-standard/.claude-plugin/plugin.json`
-- `plugins/gborges-standard/.codex-plugin/plugin.json`
+`version` field in the plugin manifest,
+`plugins/gborges-standard/.claude-plugin/plugin.json`.
 
 The installer on each machine compares the installed version with the
 marketplace version and copies the plugin into its cache only when the number
@@ -33,17 +31,6 @@ The bump changes nothing in a cloud environment by itself. After the merge,
 pasting the new rev into an environment's Setup script field is what forces
 the snapshot rebuild. The repo's number exists so the field and the repo
 never disagree about which rev is current.
-
-## Never create `hooks/hooks.json`
-
-Claude Code and the Codex CLI both discover a plugin's hooks at
-`hooks/hooks.json`, and both install this plugin folder. A file at that name
-loads on both hosts and fires its hooks twice.
-
-The hook sets are split instead. `.claude-plugin/plugin.json` names
-`hooks/claude-hooks.json` and `.codex-plugin/plugin.json` names
-`hooks/codex-hooks.json`. A new hook goes in whichever file matches the host
-that runs it, or in both.
 
 ## No AI attribution on PRs or commits
 

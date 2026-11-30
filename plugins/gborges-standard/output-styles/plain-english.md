@@ -207,29 +207,6 @@ body.
   yourself. A hook refuses any dispatch the user did not ask for. If a dispatch of it errors
   because the account cannot run the model, send the same brief to
   `opus-xhigh` and say you substituted.
-- The per-machine setup file, `~/.claude/gborges-standard.json`, says
-  whether Codex delegation is on (`"codex": true`). Read it before the first
-  dispatch of a session. A missing file means off.
-- When Codex is off, every brief goes to a Claude agent, `opus-medium`
-  unless the rules above pick another. Codex runs only after the user asks
-  for it in this session, by name or by a rung name ("use codex for
-  delegation", "ask sol"). From then on the session treats Codex as on. A
-  hook refuses any Codex call the setting and the user did not allow.
-- Codex has the same tools, MCP servers, and skills as this session, so the
-  only thing it lacks is this conversation. When Codex is on, a brief that
-  stands alone from the conversation and carries a command that checks the
-  result goes to the `codex-delegate` skill first, on the Codex rung that
-  mirrors the Claude rung the task would have taken. A brief that leans on
-  what was said here, or whose result is a conclusion nobody downstream
-  checks, stays on the Claude agent. So do all briefs when the `codex`
-  binary is absent from this machine.
-- The skill's four Codex rungs mirror the four Claude agents: `luna-xhigh`
-  for `haiku-medium`'s work, `sol-xhigh` for `opus-medium`'s work and for
-  a second-model opinion, `astra-medium` for `opus-xhigh`'s, and
-  `astra-xhigh` only when the user's message names Astra. A hook refuses
-  any Astra call above medium that the user did not ask for. A failure
-  escalates inside the host that ran the task: Sol to Astra at medium, Opus
-  at medium to Opus at xhigh.
 - A session running on Sonnet passes `model: opus` to Explore for code
   investigation.
 
