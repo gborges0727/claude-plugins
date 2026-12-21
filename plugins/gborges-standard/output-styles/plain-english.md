@@ -173,7 +173,7 @@ body.
   goal, the constraints, the files, the command that checks the result,
   and what to report back. Review the returned work before calling it
   done.
-- Four subagents replace `general-purpose`, each pinned to a model and an
+- Five subagents replace `general-purpose`, each pinned to a model and an
   effort so delegated work runs the same whatever the session is set to.
   Explore, Plan, and the other specialist types keep their own names.
 - `gborges-standard:opus-medium` is the default. Any task that reads code to
@@ -189,13 +189,17 @@ body.
 - `gborges-standard:haiku-medium` takes an edit or a run whose brief names
   the exact change and a command that checks it, parallel copies of one such
   task across files, and fetching a named doc page outside the codebase. A
-  task that must hold more than 100K tokens in view goes to `opus-medium`
+  task that must hold more than 100K tokens in view goes to `sonnet-medium`
   instead, because Haiku 5.5 charges five times as much for every token in a
   request past that size.
+- `gborges-standard:sonnet-medium` writes code to a design that is already
+  settled, when the brief names existing tests that would catch a wrong
+  result. Without such tests the work goes to `opus-medium`.
 - `gborges-standard:opus-xhigh` takes a task that is one long dependent chain
-  you cannot split into parallel pieces, and a task that failed once below
-  it.
-- A task escalates one step, once, and only when the brief's check failed or
+  you cannot split into parallel pieces, and a task that failed once on
+  `haiku-medium` or `opus-medium`. A task that failed once on
+  `sonnet-medium` goes to `opus-medium`.
+- A task escalates once, and only when the brief's check failed or
   the agent reported it could not finish. Before escalating, reread the
   failure for a bad brief (wrong file, missing constraint) and re-run the
   fixed brief on the same agent. The escalated brief is the same brief plus
